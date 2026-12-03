@@ -1,6 +1,10 @@
+import fcntl
+import functools
 import logging
 import os
 import re
+import threading
+from collections.abc import Callable
 
 from dotenv import load_dotenv
 from flask import Flask, abort, request
@@ -18,6 +22,8 @@ KAGGLE_SOURCE = "Kaggle"
 WHO_SOURCE = "WHO"
 # Indexing all 500 pages of Kaggle datasets takes hours, KAGGLE_INDEX_MAX_PAGES limits it to the most voted ones.
 KAGGLE_MAX_PAGES = 500
+# Held while the external sources are indexed, so only one index runs at a time across the gunicorn workers.
+EXTERNAL_SOURCES_INDEX_LOCK = "./staging/external-sources-index.lock"
 DATASET_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 # The file types that can be uploaded, limited to the ones the installed parsers can read.
 UPLOAD_FILE_EXTENSIONS = (".csv", ".tsv", ".json", ".xlsx", ".xlsm", ".parquet")
@@ -176,21 +182,72 @@ def sample_data(ds_name: str) -> dict:
 
 
 # External source routes
+def start_external_sources_index(description: str, index: Callable[[], str]) -> bool:
+    """Run an index of the external sources in a background thread.
+
+    Indexing Kaggle takes hours, far longer than gunicorn lets a request run (--timeout 600) before it stops
+    the worker. A file lock lets only one index run at a time, also across the gunicorn workers, as the
+    sources stage their files in the same places.
+
+    Args:
+        description (str): What is indexed, for the logs.
+        index (Callable[[], str]): The index function to run.
+
+    Returns:
+        bool: Whether the index started, False if another one is still running.
+    """
+    lock_file = open(EXTERNAL_SOURCES_INDEX_LOCK, "w")
+    try:
+        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock_file.close()
+        return False
+
+    def run():
+        try:
+            logger.info(f"External sources index of {description} started")
+            logger.info(f"External sources index of {description} finished: {index()}")
+        except Exception as e:
+            logger.error(f"External sources index of {description} failed: {str(e)}")
+        finally:
+            # Closing the file releases the lock.
+            lock_file.close()
+
+    threading.Thread(target=run, daemon=True).start()
+    return True
+
+
+def external_sources_index_response(started: bool):
+    if not started:
+        return json_return(409, "The external sources are already being indexed, please try again later.")
+    return json_return(
+        202,
+        "Indexing started. Kaggle can take hours, /external-sources/counts shows the progress.",
+    )
+
+
 @app.route("/external-sources/index", methods=["GET"])
 def external_sources_index():
-    """(Re)index all external sources. Indexing Kaggle can take a long time."""
-    return json_return(200, external_sources.external_search_index())
+    """Start (re)indexing all external sources in the background."""
+    return external_sources_index_response(
+        start_external_sources_index("all sources", external_sources.external_search_index)
+    )
 
 
 @app.route("/external-sources/force-reindex/<string:source>", methods=["GET"])
 def external_sources_force_reindex(source: str):
-    """(Re)index a single external source, for example WHO or Kaggle."""
+    """Start (re)indexing a single external source in the background, for example WHO or Kaggle."""
     if source not in external_sources.all_sources:
         return json_return(
             404,
             f"Unknown source, expected one of: {', '.join(external_sources.all_sources)}",
         )
-    return json_return(200, external_sources.external_search_force_reindex(source))
+    return external_sources_index_response(
+        start_external_sources_index(
+            source,
+            functools.partial(external_sources.external_search_force_reindex, source),
+        )
+    )
 
 
 @app.route("/external-sources/counts", methods=["GET"])

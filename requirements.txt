@@ -110,7 +110,7 @@ pytz==2026.2
     # via pandas
 pyyaml==6.0.3
     # via jupytext
-rb-core-backend @ git+https://github.com/globalfund/rb-core.backend.git@6feb2c6b45cf598b147881321f5fa658c8c25d5d
+rb-core-backend @ git+https://github.com/globalfund/rb-core.backend.git@443c1c0bd837f84673b04e74534576c3619ccafa
     # via data-explorer-backend
 referencing==0.37.0
     # via

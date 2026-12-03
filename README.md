@@ -90,13 +90,13 @@ uv export --no-dev --no-hashes --format requirements-txt > requirements.txt
 
 Besides the Global Fund datasets, datasets can be connected from Kaggle and the WHO Global Health Observatory, or uploaded as a file (`.csv`, `.tsv`, `.json`, `.xlsx`, `.xlsm` or `.parquet`). These are stored with the id provided by the [middleware](https://github.com/globalfund/data-explorer-server/), and are then served like any other dataset.
 
-- `GET /external-sources/index` indexes all sources into MongoDB, `GET /external-sources/force-reindex/<WHO|Kaggle>` a single one. The sources can only be searched after they have been indexed.
+- `GET /external-sources/index` indexes all sources into MongoDB, `GET /external-sources/force-reindex/<WHO|Kaggle>` a single one. Both start the index in the background and respond `202` right away, or `409` while an index is still running. A source can be searched as soon as its datasets are stored, `GET /external-sources/counts` shows the progress.
 - `GET /external-sources/search` and `GET /external-sources/counts` search and count the indexed datasets.
 - `POST /external-sources/download` downloads and processes a search result.
 - `POST /upload-file/<id>?filename=<name>` processes the file sent as request body.
 - `DELETE /dataset/<id>` removes a connected or uploaded dataset.
 
-Kaggle requires API credentials, through `KAGGLE_USERNAME` and `KAGGLE_KEY` or `~/.kaggle/kaggle.json`. Indexing Kaggle requests the details of every dataset and takes hours, `KAGGLE_INDEX_MAX_PAGES` limits it to the most popular datasets (20 per page). Indexing WHO takes a few seconds.
+Kaggle requires API credentials, through `KAGGLE_USERNAME` and `KAGGLE_KEY` or `~/.kaggle/kaggle.json`. Indexing Kaggle requests the details of every dataset and takes hours, `KAGGLE_INDEX_MAX_PAGES` limits it to the most popular datasets (20 per page). Indexing WHO takes a few seconds. As the index runs in the background, the gunicorn timeout does not stop it, but a restart of the backend (for example a deployment) does: index again afterwards.
 
 ## Deployment
 
