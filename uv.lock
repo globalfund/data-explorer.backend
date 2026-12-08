@@ -265,7 +265,7 @@ requires-dist = [
     { name = "flask", specifier = ">=3.1.2" },
     { name = "gunicorn", specifier = ">=23.0.0" },
     { name = "pandas", specifier = ">=2.2.3" },
-    { name = "rb-core-backend", git = "https://github.com/globalfund/rb-core.backend.git?rev=443c1c0bd837f84673b04e74534576c3619ccafa" },
+    { name = "rb-core-backend", git = "https://github.com/globalfund/rb-core.backend.git?rev=15a507b8be09a8a917cfbe9ba02d1651cc653620" },
 ]
 
 [package.metadata.requires-dev]
@@ -1287,7 +1287,7 @@ wheels = [
 [[package]]
 name = "rb-core-backend"
 version = "0.2.0"
-source = { git = "https://github.com/globalfund/rb-core.backend.git?rev=443c1c0bd837f84673b04e74534576c3619ccafa#443c1c0bd837f84673b04e74534576c3619ccafa" }
+source = { git = "https://github.com/globalfund/rb-core.backend.git?rev=15a507b8be09a8a917cfbe9ba02d1651cc653620#15a507b8be09a8a917cfbe9ba02d1651cc653620" }
 dependencies = [
     { name = "chardet" },
     { name = "dotenv" },
