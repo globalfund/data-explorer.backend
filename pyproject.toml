@@ -22,4 +22,4 @@ dev = [
 ]
 
 [tool.uv.sources]
-rb-core-backend = { git = "https://github.com/globalfund/rb-core.backend.git" }
+rb-core-backend = { git = "https://github.com/globalfund/rb-core.backend.git", rev = "15a507b8be09a8a917cfbe9ba02d1651cc653620" }
